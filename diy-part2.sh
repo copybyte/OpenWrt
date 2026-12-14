@@ -4,7 +4,7 @@
 sed -i 's/192.168.1.1/192.168.1.2/g' package/base-files/files/bin/config_generate
 
 # 2. 修改主机名（默认 OpenWrt）
-sed -i 's/OpenWrt/Phicomm-N1/g' package/base-files/files/bin/config_generate
+# sed -i 's/OpenWrt/Phicomm-N1/g' package/base-files/files/bin/config_generate
 
 # 3. 修改默认主题为 Argon（前提是已勾选 luci-theme-argon）
 # sed -i 's/luci-theme-bootstrap/luci-theme-argon/g' feeds/luci/collections/luci/Makefile
