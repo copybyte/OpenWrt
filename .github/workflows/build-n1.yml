@@ -1,4 +1,4 @@
-name: Build LEDE for Phicomm N1
+name: Build Native LEDE for Phicomm N1
 
 on:
   workflow_dispatch:
@@ -7,6 +7,15 @@ on:
         description: "开启 SSH 远程调试（需要手动 menuconfig 时设为 true）"
         required: false
         default: "false"
+      commit:
+        description: "LEDE Commit Hash（留空默认最新 master，填指定 commit 则检出该版本）"
+        required: false
+        default: ""
+
+env:
+  REPO_URL: https://github.com/coolsnowwolf/lede.git
+  REPO_BRANCH: master
+  FORCE_UNSAFE_CONFIGURE: 1
 
 jobs:
   build:
@@ -36,10 +45,17 @@ jobs:
 
       - name: Clone LEDE source
         run: |
-          git clone --depth 1 https://github.com/coolsnowwolf/lede.git "$HOME/lede"
+          if [ -n "${{ inputs.commit }}" ]; then
+            git clone -b "$REPO_BRANCH" "$REPO_URL" /home/runner/lede
+            git -C /home/runner/lede checkout "${{ inputs.commit }}"
+          else
+            git clone --depth 1 -b "$REPO_BRANCH" "$REPO_URL" /home/runner/lede
+          fi
+          echo "当前 LEDE Commit:"
+          git -C /home/runner/lede rev-parse --short HEAD
 
       - name: Run diy-part1.sh (before feeds update)
-        working-directory: ${{ env.HOME }}/lede
+        working-directory: /home/runner/lede
         run: |
           if [ -f "$GITHUB_WORKSPACE/diy-part1.sh" ]; then
             chmod +x "$GITHUB_WORKSPACE/diy-part1.sh"
@@ -47,13 +63,13 @@ jobs:
           fi
 
       - name: Update and install feeds
-        working-directory: ${{ env.HOME }}/lede
+        working-directory: /home/runner/lede
         run: |
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
       - name: Run diy-part2.sh (after feeds install)
-        working-directory: ${{ env.HOME }}/lede
+        working-directory: /home/runner/lede
         run: |
           if [ -f "$GITHUB_WORKSPACE/diy-part2.sh" ]; then
             chmod +x "$GITHUB_WORKSPACE/diy-part2.sh"
@@ -61,12 +77,11 @@ jobs:
           fi
 
       - name: Load N1 (.config)
-        working-directory: ${{ env.HOME }}/lede
+        working-directory: /home/runner/lede
         run: |
           if [ -s "$GITHUB_WORKSPACE/.config" ]; then
             cp "$GITHUB_WORKSPACE/.config" .config
           else
-            # 若仓库 .config 为空，默认使用 LEDE 原生 Phicomm N1 配置
             cat << 'EOF' > .config
           CONFIG_TARGET_armsr=y
           CONFIG_TARGET_armsr_armv8=y
@@ -74,6 +89,7 @@ jobs:
           EOF
           fi
           make defconfig
+          grep -E "CONFIG_TARGET_armsr|phicomm_n1" .config
 
       - name: Optional SSH session for menuconfig
         if: ${{ inputs.ssh == 'true' }}
@@ -82,21 +98,21 @@ jobs:
           limit-access-to-actor: true
 
       - name: Download packages
-        working-directory: ${{ env.HOME }}/lede
+        working-directory: /home/runner/lede
         run: |
           make download -j8
           find dl -size -1024c -exec ls -l {} \;
           find dl -size -1024c -exec rm -f {} \;
 
-      - name: Compile LEDE firmware
-        working-directory: ${{ env.HOME }}/lede
+      - name: Compile native LEDE N1 firmware
+        working-directory: /home/runner/lede
         run: |
           echo "Compiling native LEDE for Phicomm N1 with $(nproc) threads..."
           make -j$(nproc) || make -j1 V=s
 
-      - name: Upload N1 firmware artifacts
+      - name: Organize and upload native N1 firmware
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: lede-phicomm-n1-firmware
-          path: ${{ env.HOME }}/lede/bin/targets/armsr/armv8/**
+          name: lede-native-phicomm-n1
+          path: /home/runner/lede/bin/targets/armsr/armv8/**
