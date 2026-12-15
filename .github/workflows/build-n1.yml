@@ -93,7 +93,7 @@ jobs:
 
       - name: Optional SSH session for menuconfig
         if: ${{ inputs.ssh == 'true' }}
-        uses: mxschmitt/action-tmate@v3
+        uses: owenthereal/action-upterm@v1
 
       - name: Download packages
         working-directory: /home/runner/lede
