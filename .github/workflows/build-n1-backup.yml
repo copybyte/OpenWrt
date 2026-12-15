@@ -1,4 +1,4 @@
-name: Build Native LEDE for Phicomm N1
+name: Build N1 Commit Hash
 
 on:
   workflow_dispatch:
