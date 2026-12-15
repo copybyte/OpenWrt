@@ -94,8 +94,6 @@ jobs:
       - name: Optional SSH session for menuconfig
         if: ${{ inputs.ssh == 'true' }}
         uses: mxschmitt/action-tmate@v3
-        with:
-          limit-access-to-actor: true
 
       - name: Download packages
         working-directory: /home/runner/lede
