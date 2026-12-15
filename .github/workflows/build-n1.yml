@@ -108,9 +108,16 @@ jobs:
           echo "Compiling native LEDE for Phicomm N1 with $(nproc) threads..."
           make -j$(nproc) || make -j1 V=s
 
-      - name: Organize and upload native N1 firmware
+
+      - name: Release native N1 firmware
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: softprops/action-gh-release@v2
         with:
-          name: lede-native-phicomm-n1
-          path: /home/runner/lede/bin/targets/armsr/armv8/**
+          tag_name: n1-build-${{ github.run_number }}
+          name: Phicomm N1 OpenWrt #${{ github.run_number }}
+          files: |
+            /home/runner/lede/bin/targets/armsr/armv8/*.img.gz
+            /home/runner/lede/bin/targets/armsr/armv8/*.img
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
