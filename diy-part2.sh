@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# 1. 修改默认后台管理 IP（把默认后台管理 IP 地址从 192.168.1.1 批量替换为192.168.1.2）
-# sed -i 's/192.168.1.1/192.168.1.2/g' package/base-files/files/bin/config_generate
+# 1. 修改默认后台管理 IP（把默认后台管理 IP 地址从 192.168.1.1 批量替换为192.168.3.1）
+# sed -i 's/192.168.1.1/192.168.3.1/g' package/base-files/files/bin/config_generate
 
 # 2. 修改主机名（默认 OpenWrt）
 # sed -i 's/OpenWrt/Phicomm-N1/g' package/base-files/files/bin/config_generate
