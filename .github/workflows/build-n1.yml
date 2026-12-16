@@ -132,7 +132,6 @@ jobs:
 
           make -j"$(nproc)" || make -j1 V=s
 
-
       # 11. 检查 N1 固件
       - name: Check N1 firmware
         working-directory: /home/runner/lede
@@ -149,34 +148,29 @@ jobs:
             exit 1
           fi
 
-          echo "===== 列出全部编译产物 ====="
-          find "$TARGET_DIR" -maxdepth 1 -type f -printf '%f\n'
+          echo "===== 列出 IMG.GZ 固件 ====="
 
-          echo "===== 检查固件镜像 ====="
+          find "$TARGET_DIR" -maxdepth 1 -type f \
+            -name '*.img.gz' -exec ls -lh {} \;
 
-          FIRMWARE_COUNT=$(find "$TARGET_DIR" -maxdepth 1 -type f \
-            \( -name '*.img' -o -name '*.img.gz' \) | wc -l)
+          if ! find "$TARGET_DIR" -maxdepth 1 -type f \
+            -name '*.img.gz' | grep -q .; then
 
-          if [ "$FIRMWARE_COUNT" -eq 0 ]; then
-            echo "错误：没有找到 N1 固件镜像！"
+            echo "错误：没有找到 N1 .img.gz 固件！"
             exit 1
           fi
 
-          echo "===== 找到 $FIRMWARE_COUNT 个固件镜像 ====="
+          echo "===== N1 固件检查通过 ====="
 
-          find "$TARGET_DIR" -maxdepth 1 -type f \
-            \( -name '*.img' -o -name '*.img.gz' \) -exec ls -lh {} \;
-
-      
-      # 12. 发布固件
+      # 12. 发布 N1 固件
       - name: Release native N1 firmware
         if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: n1-build-${{ github.run_number }}
-          name: Phicomm N1 OpenWrt #${{ github.run_number }}
+          name: "Phicomm N1 OpenWrt #${{ github.run_number }}"
           files: |
-            /home/runner/lede/bin/targets/amlogic/mesongx/*.img.*
+            /home/runner/lede/bin/targets/amlogic/mesongx/*.img.gz
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
