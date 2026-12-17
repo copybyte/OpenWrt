@@ -92,7 +92,12 @@ jobs:
             "$GITHUB_WORKSPACE/diy-part2.sh"
           fi
 
-      # 8. 整理配置并下载依赖包
+      # 8. 可选 SSH 调试
+      - name: Optional SSH session for menuconfig
+        if: ${{ inputs.ssh == true }}
+        uses: owenthereal/action-upterm@v1
+
+      # 9. 整理配置并下载依赖包
       - name: Download packages
         working-directory: /home/runner/lede
         run: |
@@ -118,11 +123,7 @@ jobs:
           find dl -size -1024c -exec ls -l {} \;
           find dl -size -1024c -exec rm -f {} \;
 
-      # 9. 可选 SSH 调试
-      - name: Optional SSH session for menuconfig
-        if: ${{ inputs.ssh == true }}
-        uses: owenthereal/action-upterm@v1
-
+      
       # 10. 编译 N1 固件
       - name: Compile native LEDE N1 firmware
         working-directory: /home/runner/lede
@@ -165,7 +166,7 @@ jobs:
       # 12. 发布 N1 固件
       - name: Release native N1 firmware
         if: success()
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: n1-build-${{ github.run_number }}
           name: "Phicomm N1 OpenWrt #${{ github.run_number }}"
