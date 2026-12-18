@@ -16,9 +16,9 @@ on:
         type: choice
         options:
           - "5.15"
+          - "6.1"
           - "6.6"
           - "6.12"
-          - "6.18"
       
       lede_commit:
         description: "填写 LEDE Commit SHA（留空则使用最新 master）"
