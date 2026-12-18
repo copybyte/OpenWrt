@@ -1,0 +1,269 @@
+
+name: Build LEDE for Phicomm N1
+
+on:
+  workflow_dispatch:
+    inputs:
+      lede_commit:
+        description: "填写 LEDE 源码完整 Commit SHA（40位）"
+        required: true
+        type: string
+
+      ssh:
+        description: "开启 SSH 远程调试"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  REPO_URL: https://github.com/coolsnowwolf/lede.git
+  FORCE_UNSAFE_CONFIGURE: 1
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+
+      # 1. 获取自己的仓库
+      - name: Checkout workflow repo
+        uses: actions/checkout@v4
+
+      # 2. 检查 Commit 输入
+      - name: Validate LEDE Commit
+        run: |
+          set -e
+
+          COMMIT="${{ inputs.lede_commit }}"
+
+          if ! [[ "$COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "错误：请输入完整的40位 Commit SHA"
+            exit 1
+          fi
+
+          echo "LEDE_COMMIT=$COMMIT" >> "$GITHUB_ENV"
+
+          echo "===== 本次指定的 LEDE Commit ====="
+          echo "$COMMIT"
+
+      # 3. 清理磁盘空间
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h
+
+      # 4. 安装编译依赖
+      - name: Install LEDE build dependencies
+        run: |
+          sudo apt-get update -y
+
+          sudo apt-get install -y \
+            ack antlr3 asciidoc autoconf automake autopoint \
+            binutils bison build-essential bzip2 ccache clang \
+            cmake cpio curl device-tree-compiler flex gawk \
+            gcc-multilib g++-multilib gettext genisoimage git \
+            gperf haveged help2man intltool libc6-dev-i386 \
+            libelf-dev libfuse-dev libglib2.0-dev libgmp3-dev \
+            libltdl-dev libmpc-dev libmpfr-dev libncurses5-dev \
+            libncursesw5-dev libpython3-dev libreadline-dev \
+            libssl-dev libtool llvm lrzsz msmtp ninja-build \
+            p7zip p7zip-full patch pkgconf python3 \
+            python3-pyelftools python3-setuptools qemu-utils \
+            rsync scons squashfs-tools subversion swig texinfo \
+            uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev \
+            libnsl-dev xz-utils
+
+      # 5. 获取指定 Commit 的 LEDE 源码
+      - name: Clone LEDE source by Commit
+        run: |
+          set -e
+
+          mkdir -p /home/runner/lede
+          cd /home/runner/lede
+
+          git init
+          git remote add origin "$REPO_URL"
+
+          echo "===== 获取指定 Commit ====="
+
+          git fetch --depth=1 origin "$LEDE_COMMIT"
+
+          git checkout --detach FETCH_HEAD
+
+          ACTUAL_COMMIT=$(git rev-parse HEAD)
+
+          echo "===== 实际获取的 Commit ====="
+          echo "$ACTUAL_COMMIT"
+
+          if [ "${ACTUAL_COMMIT,,}" != "${LEDE_COMMIT,,}" ]; then
+            echo "错误：获取的 Commit 与指定值不一致"
+            exit 1
+          fi
+
+      # 6. DIY 第一阶段
+      - name: Run diy-part1.sh
+        working-directory: /home/runner/lede
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/diy-part1.sh" ]; then
+            chmod +x "$GITHUB_WORKSPACE/diy-part1.sh"
+            "$GITHUB_WORKSPACE/diy-part1.sh"
+          fi
+
+      # 7. 更新并安装 feeds
+      - name: Update and install feeds
+        working-directory: /home/runner/lede
+        run: |
+          set -e
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      # 8. DIY 第二阶段 + 切换 5.15 内核
+      - name: Run diy-part2.sh and switch kernel to 5.15
+        working-directory: /home/runner/lede
+        run: |
+          set -e
+
+          echo "===== 执行 DIY 第二阶段 ====="
+
+          if [ -f "$GITHUB_WORKSPACE/diy-part2.sh" ]; then
+            chmod +x "$GITHUB_WORKSPACE/diy-part2.sh"
+            "$GITHUB_WORKSPACE/diy-part2.sh"
+          fi
+
+          echo "===== 开始切换 N1 内核到 5.15 ====="
+
+          MAKEFILE="target/linux/amlogic/Makefile"
+
+          test -f "$MAKEFILE"
+
+          sed -i \
+            's/^KERNEL_PATCHVER:=.*/KERNEL_PATCHVER:=5.15/' \
+            "$MAKEFILE"
+
+          echo "===== 检查内核版本定义 ====="
+
+          grep '^KERNEL_PATCHVER' "$MAKEFILE"
+
+          grep -q '^KERNEL_PATCHVER:=5.15$' "$MAKEFILE"
+
+          echo "===== 检查 5.15 内核文件 ====="
+
+          test -f include/kernel-5.15
+          test -f target/linux/amlogic/config-5.15
+          test -f target/linux/amlogic/mesongx/config-5.15
+
+          echo "===== 检查 5.15 补丁目录 ====="
+
+          find target/linux -maxdepth 3 -type d \
+            -name '*5.15*' | sort
+
+          echo "===== N1 5.15 内核检查完成 ====="
+
+      # 9. 可选 SSH 调试
+      - name: Optional SSH session for menuconfig
+        if: ${{ inputs.ssh == true }}
+        uses: owenthereal/action-upterm@v1
+
+      # 10. 加载配置并下载依赖
+      - name: Download packages
+        working-directory: /home/runner/lede
+        run: |
+          set -e
+
+          echo "===== 加载仓库中的 N1 配置 ====="
+
+          test -s "$GITHUB_WORKSPACE/.config"
+
+          cp "$GITHUB_WORKSPACE/.config" .config
+
+          echo "===== 整理编译配置 ====="
+
+          make defconfig
+
+          echo "===== 检查 N1 编译目标 ====="
+
+          grep -E '^CONFIG_TARGET_(amlogic|PROFILE)' .config
+
+          grep -q \
+            '^CONFIG_TARGET_amlogic_mesongx_DEVICE_phicomm_n1=y$' \
+            .config
+
+          echo "===== 检查下载内核版本 ====="
+
+          grep '^KERNEL_PATCHVER' target/linux/amlogic/Makefile
+
+          echo "===== 开始下载依赖包 ====="
+
+          make download -j8
+
+          find dl -size -1024c -exec ls -l {} \;
+          find dl -size -1024c -exec rm -f {} \;
+
+      # 11. 编译 N1 固件
+      - name: Compile native LEDE N1 firmware
+        working-directory: /home/runner/lede
+        run: |
+          set -e
+
+          echo "===== 开始编译 Phicomm N1 ====="
+          echo "CPU 线程数: $(nproc)"
+
+          make -j"$(nproc)" || {
+            echo "===== 并行编译失败，开始单线程诊断 ====="
+            make -j1 V=s
+          }
+
+      # 12. 检查 N1 固件
+      - name: Check N1 firmware
+        working-directory: /home/runner/lede
+        run: |
+          set -e
+
+          TARGET_DIR="bin/targets/amlogic/mesongx"
+
+          echo "===== 检查 N1 固件目录 ====="
+
+          if [ ! -d "$TARGET_DIR" ]; then
+            echo "错误：N1 固件目录不存在！"
+            find bin/targets -maxdepth 4 -type f || true
+            exit 1
+          fi
+
+          echo "===== 列出 IMG.GZ 固件 ====="
+
+          find "$TARGET_DIR" -maxdepth 1 -type f \
+            -name '*.img.gz' -exec ls -lh {} \;
+
+          if ! find "$TARGET_DIR" -maxdepth 1 -type f \
+            -name '*.img.gz' | grep -q .; then
+
+            echo "错误：没有找到 N1 .img.gz 固件！"
+            exit 1
+          fi
+
+          echo "===== N1 固件检查通过 ====="
+
+      # 13. 发布 N1 固件
+      - name: Release native N1 firmware
+        if: success()
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: n1-build-${{ github.run_number }}
+          name: "Phicomm N1 OpenWrt #${{ github.run_number }}"
+          body: |
+            Phicomm N1 LEDE firmware
+
+            Source Commit: ${{ inputs.lede_commit }}
+            Kernel target: Linux 5.15
+          files: |
+            /home/runner/lede/bin/targets/amlogic/mesongx/*.img.gz
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
