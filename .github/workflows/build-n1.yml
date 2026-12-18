@@ -216,13 +216,14 @@ jobs:
 
           echo "===== N1 固件检查通过 ====="
 
+
       # 12. 发布 N1 固件
       - name: Release native N1 firmware
         if: success()
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: n1-build-${{ github.run_number }}
-          name: "Phicomm N1 OpenWrt #${{ github.run_number }}"
+          tag_name: n1-kernel-${{ inputs.kernel_version }}-${{ github.run_number }}
+          name: "Phicomm N1 LEDE Kernel ${{ inputs.kernel_version }} #${{ github.run_number }}"
           files: |
             /home/runner/lede/bin/targets/amlogic/mesongx/*.img.gz
           fail_on_unmatched_files: true
