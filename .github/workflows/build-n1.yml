@@ -112,6 +112,21 @@ jobs:
           echo "===== 整理编译配置 ====="
           make defconfig
 
+                    echo "===== 检查最终内核版本 ====="
+          grep -E '^CONFIG_LINUX_[0-9_]+=y' .config
+
+          grep -q '^CONFIG_LINUX_5_15=y$' .config || {
+            echo "错误：内核没有切换到 5.15"
+            exit 1
+          }
+
+          if grep -q '^CONFIG_LINUX_6_18=y$' .config; then
+            echo "错误：仍然选择了 6.18"
+            exit 1
+          fi
+
+          echo "===== 内核 5.15 检查通过 ====="
+
           echo "===== 检查 N1 编译目标 ====="
           grep -E '^CONFIG_TARGET_(amlogic|PROFILE)' .config
 
