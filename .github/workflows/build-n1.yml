@@ -123,11 +123,13 @@ jobs:
           make defconfig
           
           echo "===== 检查最终内核版本 ====="
-          echo "目标内核：${{ inputs.kernel_version }}"
 
-          grep -E '^CONFIG_LINUX_[0-9_]+=y' .config
+          KERNEL_CONFIG="CONFIG_LINUX_${{ inputs.kernel_version }}=y"
+          KERNEL_CONFIG="${KERNEL_CONFIG//./_}"
 
-          grep -q "^CONFIG_LINUX_${{ inputs.kernel_version }}_y=y$" .config || {
+          echo "目标配置：$KERNEL_CONFIG"
+
+          grep -q "^${KERNEL_CONFIG}$" .config || {
             echo "错误：内核版本不匹配"
             exit 1
           }
