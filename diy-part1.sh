@@ -31,7 +31,9 @@ sed -i '/^CONFIG_TESTING_KERNEL=y$/d' \
 echo "===== 内核版本修改完成 ====="
 grep 'KERNEL_PATCHVER' target/linux/amlogic/Makefile
 
-
+# 禁用原有内核版本
+sed -i '/^CONFIG_LINUX_[0-9_]*=y$/d' \
+"$GITHUB_WORKSPACE/.config"
 
 # 添加 PassWall 依赖与主程序源
 # echo 'src-git passwall_packages https://github.com/xiaorouji/openwrt-passwall-packages.git;main' >> feeds.conf.default
