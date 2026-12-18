@@ -184,7 +184,7 @@ jobs:
           echo "===== 开始编译 Phicomm N1 ====="
           echo "CPU 线程数: $(nproc)"
 
-          make -j"$(nproc)" || make -j1 V=s
+          make -j"$(nproc)"
 
       # 11. 检查 N1 固件
       - name: Check N1 firmware
