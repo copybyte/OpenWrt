@@ -19,10 +19,11 @@ on:
           - "6.6"
           - "6.12"
           - "6.18"
+      
       lede_commit:
-        description: "LEDE 源码 Commit SHA"
-        required: true
-        default: "4f5a34e801dd41fe9d4125e7caa5056aa6575814"
+        description: "填写 LEDE Commit SHA（留空则使用最新 master）"
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -73,7 +74,8 @@ jobs:
             libnsl-dev xz-utils
 
       
-      # 4. 获取指定版本的 LEDE 源码
+      
+      # 4. 获取指定版本或最新 master 的 LEDE 源码
       - name: Clone LEDE source
         env:
           LEDE_COMMIT: ${{ inputs.lede_commit }}
@@ -81,16 +83,26 @@ jobs:
           set -e
 
           echo "===== 获取 LEDE 源码 ====="
-          echo "指定 Commit: $LEDE_COMMIT"
 
+          mkdir -p /home/runner/lede
           git init /home/runner/lede
+
           git -C /home/runner/lede remote add origin "$REPO_URL"
 
-          git -C /home/runner/lede fetch --depth=1 origin "$LEDE_COMMIT"
+          if [ -n "$LEDE_COMMIT" ]; then
+            echo "===== 使用指定 Commit ====="
+            echo "Commit: $LEDE_COMMIT"
 
-          git -C /home/runner/lede checkout --detach FETCH_HEAD
+            git -C /home/runner/lede fetch --depth=1 origin "$LEDE_COMMIT"
+            git -C /home/runner/lede checkout --detach FETCH_HEAD
+          else
+            echo "===== 未填写 Commit，获取最新 master ====="
 
-          echo "===== 当前 LEDE Commit ====="
+            git -C /home/runner/lede fetch --depth=1 origin master
+            git -C /home/runner/lede checkout --detach FETCH_HEAD
+          fi
+
+          echo "===== 实际使用的 LEDE Commit ====="
           git -C /home/runner/lede rev-parse HEAD
 
       # 5. 执行 DIY 第一阶段
