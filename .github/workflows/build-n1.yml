@@ -19,13 +19,17 @@ on:
           - "6.6"
           - "6.12"
           - "6.18"
+      lede_commit:
+        description: "LEDE 源码 Commit SHA"
+        required: true
+        default: "4f5a34e801dd41fe9d4125e7caa5056aa6575814"
+        type: string
 
 permissions:
   contents: write
 
 env:
   REPO_URL: https://github.com/coolsnowwolf/lede.git
-  REPO_BRANCH: master
   FORCE_UNSAFE_CONFIGURE: 1
 
 jobs:
@@ -68,18 +72,32 @@ jobs:
             uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev \
             libnsl-dev xz-utils
 
-      # 4. 获取 LEDE 最新 master
+      
+      # 4. 获取指定版本的 LEDE 源码
       - name: Clone LEDE source
+        env:
+          LEDE_COMMIT: ${{ inputs.lede_commit }}
         run: |
-          git clone --depth 1 -b "$REPO_BRANCH" \
-            "$REPO_URL" /home/runner/lede
+          set -e
+
+          echo "===== 获取 LEDE 源码 ====="
+          echo "指定 Commit: $LEDE_COMMIT"
+
+          git init /home/runner/lede
+          git -C /home/runner/lede remote add origin "$REPO_URL"
+
+          git -C /home/runner/lede fetch --depth=1 origin "$LEDE_COMMIT"
+
+          git -C /home/runner/lede checkout --detach FETCH_HEAD
 
           echo "===== 当前 LEDE Commit ====="
-          git -C /home/runner/lede rev-parse --short HEAD
+          git -C /home/runner/lede rev-parse HEAD
 
       # 5. 执行 DIY 第一阶段
       - name: Run diy-part1.sh
         working-directory: /home/runner/lede
+        env:
+          KERNEL_VERSION: ${{ inputs.kernel_version }}
         run: |
           if [ -f "$GITHUB_WORKSPACE/diy-part1.sh" ]; then
             chmod +x "$GITHUB_WORKSPACE/diy-part1.sh"
@@ -121,7 +139,7 @@ jobs:
 
           echo "===== 整理编译配置 ====="
           make defconfig
-          
+
           echo "===== 检查最终内核版本 ====="
 
           KERNEL_CONFIG="CONFIG_LINUX_${{ inputs.kernel_version }}=y"
@@ -147,7 +165,6 @@ jobs:
           find dl -size -1024c -exec ls -l {} \;
           find dl -size -1024c -exec rm -f {} \;
 
-      
       # 10. 编译 N1 固件
       - name: Compile native LEDE N1 firmware
         working-directory: /home/runner/lede
