@@ -5,7 +5,7 @@
 #
 
 
-# Uncomment a feed source
+# git checkout 4f5a34e801dd41fe9d4125e7caa5056aa6575814
 
 
 # 添加 PassWall 依赖与主程序源
