@@ -46,6 +46,13 @@ sed -i "s/^KERNEL_PATCHVER:=.*/KERNEL_PATCHVER:=${KERNEL_VERSION}/" \
 sed -i '/^CONFIG_LINUX_[0-9_]*=y$/d' \
     "$GITHUB_WORKSPACE/.config"
 
+# 写入本次指定的新内核版本
+NEW_KERNEL_CONFIG="CONFIG_LINUX_${KERNEL_VERSION//./_}=y"
+echo "$NEW_KERNEL_CONFIG" >> "$GITHUB_WORKSPACE/.config"
+
+echo "===== 已写入新内核配置 ====="
+grep '^CONFIG_LINUX_[0-9_]*=y$' "$GITHUB_WORKSPACE/.config"
+
 # 禁用测试内核选择
 sed -i '/^CONFIG_TESTING_KERNEL=y$/d' \
     "$GITHUB_WORKSPACE/.config"
