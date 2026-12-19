@@ -105,8 +105,6 @@ jobs:
           echo "===== 实际使用的 LEDE Commit ====="
           git -C /home/runner/lede rev-parse HEAD
 
-          echo "LEDE_COMMIT=$(git -C /home/runner/lede rev-parse HEAD)" >> "$GITHUB_ENV"
-
 
       # 5. 执行 DIY 第一阶段
       - name: Run diy-part1.sh
@@ -203,22 +201,38 @@ jobs:
           echo "===== N1 固件检查通过 ====="
 
 
-      # 12. 发布 N1 固件
+      # 12. 生成固件发布说明
+      - name: Generate release notes
+        working-directory: /home/runner/lede
+        run: |
+          LEDE_COMMIT=$(git rev-parse HEAD)
+          BUILD_DATE=$(date +'%Y.%m.%d')
+          KERNEL_FULL_VERSION=$(sed -n \
+            's/^[[:space:]]*LINUX_VERSION-[^=]*=[[:space:]]*//p' \
+            "include/kernel-${{ inputs.kernel_version }}" | head -n1)
+          LAN_IP=$(grep -E 'lan\).*ipad=' \
+            package/base-files/files/bin/config_generate \
+            | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -n1)
+
+          cat > "$GITHUB_WORKSPACE/release_notes.md" <<EOF
+刷机固件简介：
+Commit hash：${LEDE_COMMIT}
+打包日期：${BUILD_DATE}
+内核版本：${KERNEL_FULL_VERSION}
+默认 IP：${LAN_IP}
+默认用户名：root
+默认密码：password
+设备型号：Phicomm N1
+EOF
+
+      # 13. 发布 N1 固件
       - name: Release native N1 firmware
         if: success()
         uses: softprops/action-gh-release@v3
         with:
           tag_name: n1-kernel-${{ inputs.kernel_version }}-${{ github.run_number }}
           name: "Phicomm N1 LEDE Kernel ${{ inputs.kernel_version }} #${{ github.run_number }}"
-          body: |
-            刷机固件简介：
-            Commit hash：${{ env.LEDE_COMMIT }}
-            打包日期：${{ github.run_started_at }}
-            内核版本：${{ inputs.kernel_version }}
-            默认 IP：192.168.1.1
-            默认用户名：root
-            默认密码：password
-            设备型号：Phicomm N1
+          body_path: ${{ github.workspace }}/release_notes.md
           files: |
             /home/runner/lede/bin/targets/amlogic/mesongx/*.img.gz
           fail_on_unmatched_files: true
