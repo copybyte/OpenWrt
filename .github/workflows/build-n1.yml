@@ -152,6 +152,12 @@ jobs:
           echo "===== 整理编译配置 ====="
           make defconfig
 
+          echo "===== 最终编译内核配置 ====="
+          grep -E '^CONFIG_LINUX_[0-9_]+=y$' .config
+
+          echo "===== 内核版本源码定义 ====="
+          grep -E '^LINUX_VERSION-6\.[0-9]+|^LINUX_VERSION-5\.[0-9]+' include/kernel-*
+
           echo "===== 检查最终内核版本 ====="
 
           KERNEL_CONFIG="CONFIG_LINUX_${{ inputs.kernel_version }}=y"
@@ -163,8 +169,7 @@ jobs:
             echo "错误：内核版本不匹配"
             exit 1
           }
-
-          echo "===== 内核版本检查通过 ====="
+          
 
           echo "===== 检查 N1 编译目标 ====="
           grep -E '^CONFIG_TARGET_(amlogic|PROFILE)' .config
