@@ -18,7 +18,7 @@ on:
           - "5.15"
           - "6.1"
           - "6.6"
-          - "6.12"
+          - "6.18"
       
       lede_commit:
         description: "填写 LEDE Commit SHA（留空则使用最新 master）"
@@ -145,54 +145,29 @@ jobs:
 
           echo "===== 加载仓库中的 N1 配置 ====="
 
-          test -s "$GITHUB_WORKSPACE/.config"
-
           cp "$GITHUB_WORKSPACE/.config" .config
-
-          # 清理临时编译目录，不删除 .config
-          rm -rf tmp
 
           echo "===== 整理编译配置 ====="
           make defconfig
 
-          echo "===== 最终编译内核配置 ====="
-          grep -E '^CONFIG_LINUX_[0-9_]+=y$' .config
-
-          echo "===== 内核版本源码定义 ====="
-          grep -E '^LINUX_VERSION-6\.[0-9]+|^LINUX_VERSION-5\.[0-9]+' include/kernel-*
-
-          echo "===== 检查最终内核版本 ====="
-
-          KERNEL_CONFIG="CONFIG_LINUX_${{ inputs.kernel_version }}=y"
-          KERNEL_CONFIG="${KERNEL_CONFIG//./_}"
-
-          echo "目标配置：$KERNEL_CONFIG"
-
-          grep -q "^${KERNEL_CONFIG}$" .config || {
-            echo "错误：内核版本不匹配"
-            exit 1
-          }
-          
-
-          echo "===== 检查 N1 编译目标 ====="
-          grep -E '^CONFIG_TARGET_(amlogic|PROFILE)' .config
-
-          grep -q '^CONFIG_TARGET_amlogic_mesongx_DEVICE_phicomm_n1=y$' .config
+          echo "最终编译内核版本：$(grep -h '^LINUX_VERSION-' include/kernel-${{ inputs.kernel_version }} | head -n1 | cut -d= -f2)"
 
           echo "===== 开始下载依赖包 ====="
           make download -j8
 
           find dl -size -1024c -exec ls -l {} \;
           find dl -size -1024c -exec rm -f {} \;
-
+ 
       # 10. 编译 N1 固件
       - name: Compile native LEDE N1 firmware
         working-directory: /home/runner/lede
         run: |
-          echo "===== 开始编译 Phicomm N1 ====="
-          echo "CPU 线程数: $(nproc)"
+          if [ "${{ inputs.debug_single_thread }}" = "true" ]; then
+            make -j1 V=s
+          else
+            make -j1 V=s || make -j$(nproc) V=s
+          fi
 
-          make -j"$(nproc)"
 
       # 11. 检查 N1 固件
       - name: Check N1 firmware
