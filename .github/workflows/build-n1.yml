@@ -1,3 +1,4 @@
+
 name: Build LEDE for Phicomm N1
 
 on:
@@ -103,8 +104,7 @@ jobs:
 
           echo "===== 实际使用的 LEDE Commit ====="
           git -C /home/runner/lede rev-parse HEAD
-
-
+          
       # 5. 执行 DIY 第一阶段
       - name: Run diy-part1.sh
         working-directory: /home/runner/lede
@@ -199,8 +199,7 @@ jobs:
 
           echo "===== N1 固件检查通过 ====="
 
-
-      # 12. 生成固件发布说明
+      # 12. Generate release notes
       - name: Generate release notes
         working-directory: /home/runner/lede
         run: |
@@ -214,17 +213,17 @@ jobs:
             | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -n1)
 
           cat > "$GITHUB_WORKSPACE/release_notes.md" <<EOF
-刷机固件简介：
-Commit hash：${LEDE_COMMIT}
-打包日期：${BUILD_DATE}
-内核版本：${KERNEL_FULL_VERSION}
-默认 IP：${LAN_IP}
-默认用户名：root
-默认密码：password
-设备型号：Phicomm N1
-EOF
+          刷机固件简介：
+          Commit hash：${LEDE_COMMIT}
+          打包日期：${BUILD_DATE}
+          内核版本：${KERNEL_FULL_VERSION}
+          默认 IP：${LAN_IP}
+          默认用户名：root
+          默认密码：password
+          设备型号：Phicomm N1
+          EOF
 
-      # 13. 发布 N1 固件
+      # 13. Release
       - name: Release native N1 firmware
         if: success()
         uses: softprops/action-gh-release@v3
