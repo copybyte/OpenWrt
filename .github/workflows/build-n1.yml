@@ -149,12 +149,14 @@ jobs:
 
           cp "$GITHUB_WORKSPACE/.config" .config
 
-          
-          rm -rf tmp .config
-          make target/linux/clean
+          # 清理临时编译目录，不删除 .config
+          rm -rf tmp
 
           echo "===== 整理编译配置 ====="
           make defconfig
+
+          echo "===== 清理旧内核编译文件 ====="
+          make target/linux/clean
 
           echo "===== 最终编译内核配置 ====="
           grep -E '^CONFIG_LINUX_[0-9_]+=y$' .config
