@@ -105,6 +105,9 @@ jobs:
           echo "===== 实际使用的 LEDE Commit ====="
           git -C /home/runner/lede rev-parse HEAD
 
+          echo "LEDE_COMMIT=$(git -C /home/runner/lede rev-parse HEAD)" >> "$GITHUB_ENV"
+
+
       # 5. 执行 DIY 第一阶段
       - name: Run diy-part1.sh
         working-directory: /home/runner/lede
@@ -207,6 +210,15 @@ jobs:
         with:
           tag_name: n1-kernel-${{ inputs.kernel_version }}-${{ github.run_number }}
           name: "Phicomm N1 LEDE Kernel ${{ inputs.kernel_version }} #${{ github.run_number }}"
+          body: |
+            刷机固件简介：
+            Commit hash：${{ env.LEDE_COMMIT }}
+            打包日期：${{ github.run_started_at }}
+            内核版本：${{ inputs.kernel_version }}
+            默认 IP：192.168.1.1
+            默认用户名：root
+            默认密码：password
+            设备型号：Phicomm N1
           files: |
             /home/runner/lede/bin/targets/amlogic/mesongx/*.img.gz
           fail_on_unmatched_files: true
