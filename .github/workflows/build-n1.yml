@@ -155,9 +155,6 @@ jobs:
           echo "===== 整理编译配置 ====="
           make defconfig
 
-          echo "===== 清理旧内核编译文件 ====="
-          make target/linux/clean
-
           echo "===== 最终编译内核配置 ====="
           grep -E '^CONFIG_LINUX_[0-9_]+=y$' .config
 
