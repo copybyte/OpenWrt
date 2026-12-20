@@ -1,4 +1,3 @@
-
 #!/bin/bash
 #
 # File name: diy-part1.sh
@@ -13,7 +12,6 @@ set -e
 # ==============================
 
 echo "===== 选择 Linux 内核：${KERNEL_VERSION} ====="
-
 # 修改 Amlogic 默认内核版本
 sed -i "s/^KERNEL_PATCHVER:=.*/KERNEL_PATCHVER:=${KERNEL_VERSION}/" target/linux/amlogic/Makefile
 
