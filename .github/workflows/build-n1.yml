@@ -140,6 +140,10 @@ jobs:
             cp "$WORKSPACE_DIR/.config" .config
           fi
 
+
+          make dirclean
+          rm -rf ./tmp
+
           echo "===== 整理编译配置 ====="
           make defconfig
 
