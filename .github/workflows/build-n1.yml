@@ -11,7 +11,7 @@ on:
       kernel_version:
         description: "选择 Linux 内核版本"
         required: true
-        default: "5.15"
+        default: "6.6"
         type: choice
         options:
           - "5.15"
@@ -80,11 +80,11 @@ jobs:
 
           if [ -n "$LEDE_COMMIT" ]; then
             echo "走 Commit 分支: $LEDE_COMMIT"
-            git clone "$REPO_URL""$LEDE_DIR"
+            git clone "${REPO_URL}${LEDE_DIR}"
             git -C "$LEDE_DIR" checkout --detach "$LEDE_COMMIT"
           else
             echo "走 master 最新分支"
-            git clone --depth=1 -b master "$REPO_URL""$LEDE_DIR"
+            git clone --depth=1 -b master "${REPO_URL}${LEDE_DIR}"
           fi
 
           echo "当前实际 Commit:"
@@ -109,7 +109,7 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      # 7. 执行 DIY 第二阶段
+      # 7. 执行 DIY 第二阶段（统一在这里切内核）
       - name: Run diy-part2.sh
         working-directory: lede
         env:
@@ -121,13 +121,13 @@ jobs:
             "$WORKSPACE_DIR/diy-part2.sh"
           fi
 
-      # 8. 可选 SSH 调试
+      # 8. 可选 SSH 调试（可在此时手动 menuconfig）
       - name: Optional SSH session for menuconfig
         if: ${{ inputs.ssh == true }}
         uses: owenthereal/action-upterm@v1
 
-      # 9. 整理配置并下载依赖包
-      - name: Download packages
+      # 9. 整理配置、校验内核并下载依赖包
+      - name: Prepare config and download packages
         working-directory: lede
         env:
           WORKSPACE_DIR: ${{ github.workspace }}
@@ -138,21 +138,27 @@ jobs:
           if [ -f "$WORKSPACE_DIR/.config" ]; then
             echo "===== 加载仓库中的 N1 配置 ====="
             cp "$WORKSPACE_DIR/.config" .config
+            # 清掉旧 .config 里可能残留的内核版本，交由 Makefile 的 KERNEL_PATCHVER 重新收敛
+            sed -i '/^CONFIG_LINUX_[0-9_]*=y$/d' .config
+            sed -i '/^CONFIG_TESTING_KERNEL=y$/d' .config
+            echo "CONFIG_LINUX_${KERNEL_VERSION//./_}=y" >> .config
           fi
 
-
-          make dirclean
           rm -rf ./tmp
 
           echo "===== 整理编译配置 ====="
           make defconfig
 
+          echo "===== 校验实际生效的内核配置 ====="
+          grep -E "^KERNEL_PATCHVER" target/linux/amlogic/Makefile || true
+          grep -E "^CONFIG_LINUX_[0-9_]*=y$" .config || true
+
           KERNEL_FILE="include/kernel-${KERNEL_VERSION}"
           if [ -f "$KERNEL_FILE" ]; then
             KERNEL_PATCH=$(sed -n 's/^[[:space:]]*LINUX_VERSION-[^=]*=[[:space:]]*//p' "$KERNEL_FILE" | head -n1)
-            echo "最终编译内核版本：${KERNEL_VERSION}${KERNEL_PATCH}"
+            echo "目标内核版本：${KERNEL_VERSION}${KERNEL_PATCH}"
           else
-            echo "最终编译内核版本：${KERNEL_VERSION}（未找到 ${KERNEL_FILE}）"
+            echo "警告：未找到 ${KERNEL_FILE}，请确认该内核版本在当前分支中受支持！"
           fi
 
           echo "===== 开始下载依赖包 ====="
