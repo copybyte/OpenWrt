@@ -1,4 +1,3 @@
-
 name: Build LEDE for Phicomm N1
 
 on:
@@ -7,7 +6,7 @@ on:
       ssh:
         description: "开启 SSH 远程调试（需要手动 menuconfig 时设为 true）"
         required: false
-        default: "false"
+        default: false
         type: boolean
       kernel_version:
         description: "选择 Linux 内核版本"
@@ -19,23 +18,29 @@ on:
           - "6.1"
           - "6.6"
           - "6.18"
-      
       lede_commit:
         description: "填写 LEDE Commit SHA（留空则使用最新 master）"
         required: false
         default: ""
         type: string
+      debug_single_thread:
+        description: "排查报错时改为 true（强制单线程编译）"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
 
 env:
-  REPO_URL: https://github.com/coolsnowwolf/lede
+  REPO_URL: https://github.com/coolsnowwolf/lede.git
   FORCE_UNSAFE_CONFIGURE: 1
+  LEDE_DIR: lede
 
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 360
 
     steps:
       # 1. 获取自己的仓库
@@ -56,7 +61,6 @@ jobs:
       - name: Install LEDE build dependencies
         run: |
           sudo apt-get update -y
-
           sudo apt-get install -y \
             ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
             bzip2 ccache clang cmake cpio curl device-tree-compiler flex gawk gcc-multilib g++-multilib gettext \
@@ -65,63 +69,56 @@ jobs:
             libreadline-dev libssl-dev libtool llvm lrzsz libnsl-dev ninja-build p7zip p7zip-full patch pkgconf \
             python3 python3-pyelftools python3-setuptools qemu-utils rsync scons squashfs-tools subversion \
             swig texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd xz-utils zlib1g-dev
-      
-      
-      # 4. 获取指定版本或最新 master 的 LEDE 源码
+
+      # 4. 获取 LEDE 源码
       - name: Clone LEDE source
         env:
           LEDE_COMMIT: ${{ inputs.lede_commit }}
         run: |
-          set -e
-
-          echo "===== 获取 LEDE 源码 ====="
-
-          mkdir -p /home/runner/lede
-          git init /home/runner/lede
-
-          git -C /home/runner/lede remote add origin "$REPO_URL"
+          set -euo pipefail
+          rm -rf "$LEDE_DIR"
 
           if [ -n "$LEDE_COMMIT" ]; then
-            echo "===== 使用指定 Commit ====="
-            echo "Commit: $LEDE_COMMIT"
-
-            git -C /home/runner/lede fetch --depth=1 origin "$LEDE_COMMIT"
-            git -C /home/runner/lede checkout --detach FETCH_HEAD
+            echo "走 Commit 分支: $LEDE_COMMIT"
+            git clone "$REPO_URL" "$LEDE_DIR"
+            git -C "$LEDE_DIR" checkout --detach "$LEDE_COMMIT"
           else
-            echo "===== 未填写 Commit，获取最新 master ====="
-
-            git -C /home/runner/lede fetch --depth=1 origin master
-            git -C /home/runner/lede checkout --detach FETCH_HEAD
+            echo "走 master 最新分支"
+            git clone --depth=1 -b master "$REPO_URL" "$LEDE_DIR"
           fi
 
-          echo "===== 实际使用的 LEDE Commit ====="
-          git -C /home/runner/lede rev-parse HEAD
-          
+          echo "当前实际 Commit:"
+          git -C "$LEDE_DIR" rev-parse HEAD
+
       # 5. 执行 DIY 第一阶段
       - name: Run diy-part1.sh
-        working-directory: /home/runner/lede
+        working-directory: lede
         env:
           KERNEL_VERSION: ${{ inputs.kernel_version }}
+          WORKSPACE_DIR: ${{ github.workspace }}
         run: |
-          if [ -f "$GITHUB_WORKSPACE/diy-part1.sh" ]; then
-            chmod +x "$GITHUB_WORKSPACE/diy-part1.sh"
-            "$GITHUB_WORKSPACE/diy-part1.sh"
+          if [ -f "$WORKSPACE_DIR/diy-part1.sh" ]; then
+            chmod +x "$WORKSPACE_DIR/diy-part1.sh"
+            "$WORKSPACE_DIR/diy-part1.sh"
           fi
 
       # 6. 更新并安装 feeds
       - name: Update and install feeds
-        working-directory: /home/runner/lede
+        working-directory: lede
         run: |
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
       # 7. 执行 DIY 第二阶段
       - name: Run diy-part2.sh
-        working-directory: /home/runner/lede
+        working-directory: lede
+        env:
+          KERNEL_VERSION: ${{ inputs.kernel_version }}
+          WORKSPACE_DIR: ${{ github.workspace }}
         run: |
-          if [ -f "$GITHUB_WORKSPACE/diy-part2.sh" ]; then
-            chmod +x "$GITHUB_WORKSPACE/diy-part2.sh"
-            "$GITHUB_WORKSPACE/diy-part2.sh"
+          if [ -f "$WORKSPACE_DIR/diy-part2.sh" ]; then
+            chmod +x "$WORKSPACE_DIR/diy-part2.sh"
+            "$WORKSPACE_DIR/diy-part2.sh"
           fi
 
       # 8. 可选 SSH 调试
@@ -131,85 +128,86 @@ jobs:
 
       # 9. 整理配置并下载依赖包
       - name: Download packages
-        working-directory: /home/runner/lede
+        working-directory: lede
+        env:
+          WORKSPACE_DIR: ${{ github.workspace }}
+          KERNEL_VERSION: ${{ inputs.kernel_version }}
         run: |
-          set -e
+          set -euo pipefail
 
-          echo "===== 加载仓库中的 N1 配置 ====="
-
-          cp "$GITHUB_WORKSPACE/.config" .config
+          if [ -f "$WORKSPACE_DIR/.config" ]; then
+            echo "===== 加载仓库中的 N1 配置 ====="
+            cp "$WORKSPACE_DIR/.config" .config
+          fi
 
           echo "===== 整理编译配置 ====="
           make defconfig
 
-          echo "最终编译内核版本：$(grep -h '^LINUX_VERSION-' include/kernel-${{ inputs.kernel_version }} | head -n1 | cut -d= -f2)"
+          KERNEL_FILE="include/kernel-${KERNEL_VERSION}"
+          if [ -f "$KERNEL_FILE" ]; then
+            KERNEL_PATCH=$(sed -n 's/^[[:space:]]*LINUX_VERSION-[^=]*=[[:space:]]*//p' "$KERNEL_FILE" | head -n1)
+            echo "最终编译内核版本：${KERNEL_VERSION}${KERNEL_PATCH}"
+          else
+            echo "最终编译内核版本：${KERNEL_VERSION}（未找到 ${KERNEL_FILE}）"
+          fi
 
           echo "===== 开始下载依赖包 ====="
           make download -j8
+          find dl -size -1024c -print -delete
 
-          find dl -size -1024c -exec ls -l {} \;
-          find dl -size -1024c -exec rm -f {} \;
- 
       # 10. 编译 N1 固件
       - name: Compile native LEDE N1 firmware
-        working-directory: /home/runner/lede
+        working-directory: lede
         run: |
+          set -euo pipefail
           if [ "${{ inputs.debug_single_thread }}" = "true" ]; then
             make -j1 V=s
           else
-            make -j1 V=s || make -j$(nproc) V=s
+            make -j$(nproc) V=s || make -j1 V=s
           fi
-
 
       # 11. 检查 N1 固件
       - name: Check N1 firmware
-        working-directory: /home/runner/lede
+        working-directory: lede
         run: |
-          set -e
-
+          set -euo pipefail
           TARGET_DIR="bin/targets/amlogic/mesongx"
 
           echo "===== 检查 N1 固件目录 ====="
-
           if [ ! -d "$TARGET_DIR" ]; then
             echo "错误：N1 固件目录不存在！"
             find bin/targets -maxdepth 4 -type f || true
             exit 1
           fi
 
-          echo "===== 列出 IMG.GZ 固件 ====="
-
-          find "$TARGET_DIR" -maxdepth 1 -type f \
-            -name '*.img.gz' -exec ls -lh {} \;
-
-          if ! find "$TARGET_DIR" -maxdepth 1 -type f \
-            -name '*.img.gz' | grep -q .; then
-
-            echo "错误：没有找到 N1 .img.gz 固件！"
-            exit 1
-          fi
-
-          echo "===== N1 固件检查通过 ====="
+          find "$TARGET_DIR" -maxdepth 1 -type f -name '*.img.gz' -ls
+          test -n "$(find "$TARGET_DIR" -maxdepth 1 -type f -name '*.img.gz' -print -quit)"
 
       # 12. Generate release notes
       - name: Generate release notes
-        working-directory: /home/runner/lede
+        working-directory: lede
+        env:
+          WORKSPACE_DIR: ${{ github.workspace }}
+          KERNEL_VERSION: ${{ inputs.kernel_version }}
         run: |
           LEDE_COMMIT=$(git rev-parse HEAD)
           BUILD_DATE=$(date +'%Y.%m.%d')
-          KERNEL_FULL_VERSION=$(sed -n \
-            's/^[[:space:]]*LINUX_VERSION-[^=]*=[[:space:]]*//p' \
-            "include/kernel-${{ inputs.kernel_version }}" | head -n1)
-          LAN_IP=$(grep -E 'lan\).*ipad=' \
-            package/base-files/files/bin/config_generate \
-            | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -n1)
+          KERNEL_FILE="include/kernel-${KERNEL_VERSION}"
+          if [ -f "$KERNEL_FILE" ]; then
+            KERNEL_PATCH=$(sed -n 's/^[[:space:]]*LINUX_VERSION-[^=]*=[[:space:]]*//p' "$KERNEL_FILE" | head -n1)
+            KERNEL_FULL_VERSION="${KERNEL_VERSION}${KERNEL_PATCH}"
+          else
+            KERNEL_FULL_VERSION="${KERNEL_VERSION}"
+          fi
+          LAN_IP=$(grep -E 'lan\).*ipad=' package/base-files/files/bin/config_generate \
+            | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -n1 || true)
 
-          cat > "$GITHUB_WORKSPACE/release_notes.md" <<EOF
+          cat > "$WORKSPACE_DIR/release_notes.md" <<EOF
           刷机固件简介：
           Commit hash：${LEDE_COMMIT}
           打包日期：${BUILD_DATE}
           内核版本：${KERNEL_FULL_VERSION}
-          默认 IP：${LAN_IP}
+          默认 IP：${LAN_IP:-192.168.1.1}
           默认用户名：root
           默认密码：password
           设备型号：Phicomm N1
@@ -224,7 +222,7 @@ jobs:
           name: "Phicomm N1 LEDE Kernel ${{ inputs.kernel_version }} #${{ github.run_number }}"
           body_path: ${{ github.workspace }}/release_notes.md
           files: |
-            /home/runner/lede/bin/targets/amlogic/mesongx/*.img.gz
+            ${{ github.workspace }}/lede/bin/targets/amlogic/mesongx/*.img.gz
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
