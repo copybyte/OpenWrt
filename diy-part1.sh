@@ -15,8 +15,7 @@ set -e
 echo "===== 选择 Linux 内核：${KERNEL_VERSION} ====="
 
 # 修改 Amlogic 默认内核版本
-sed -i "s/^KERNEL_PATCHVER:=.*/KERNEL_PATCHVER:=${KERNEL_VERSION}/" \
-    target/linux/amlogic/Makefile
+sed -i "s/^KERNEL_PATCHVER:=.*/KERNEL_PATCHVER:=${KERNEL_VERSION}/" target/linux/amlogic/Makefile
 
 # 清除原有内核版本配置
 sed -i '/^CONFIG_LINUX_[0-9_]*=y$/d' \
