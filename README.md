@@ -144,44 +144,10 @@ grep -E '^CONFIG_TARGET_(amlogic|PROFILE)' .config
 中保存的配置。之后运行新的编译任务时，工作流会把仓库根目录的 `.config`
 复制到 LEDE 源码目录，再进行配置整理和编译。
 
-## 八、重要提醒
 
--   **先保存，再下载：** 必须在 `menuconfig`
-    中保存配置后，才能下载到最新内容。
--   **下载正确文件：** 需要下载
-    `/home/runner/lede/.config`，不是其他目录下的配置文件。
--   **显示隐藏文件：** `.config` 以点号开头，SFTP
-    文件管理器可能默认不显示。
--   **不要提前结束 Actions：** 下载完成前保持本次 Actions
-    运行任务处于运行状态。
--   **更新仓库配置：** 下载到本地不等于自动更新 GitHub
-    仓库；还需要手动替换、提交并推送。
--   **保留原配置：** 如果只是调整少量选项，建议先备份旧
-    `.config`，避免误操作后无法恢复。
 
 ------------------------------------------------------------------------
 
-**流程简图：**
-
-``` text
-GitHub Actions 开启 SSH
-        ↓
-从 Actions 日志复制 SSH 命令
-        ↓
-Xshell 粘贴命令并连接
-        ↓
-cd /home/runner/lede
-        ↓
-make menuconfig
-        ↓
-修改配置并 Save 保存
-        ↓
-Xshell/SFTP 显示隐藏文件
-        ↓
-下载 /home/runner/lede/.config
-        ↓
-替换 GitHub 仓库根目录的 .config
-        ↓
 提交并推送到 GitHub
         ↓
 下次 Actions 编译使用新配置
