@@ -33,7 +33,7 @@ permissions:
   contents: write
 
 env:
-  REPO_URL: https://github.com/coolsnowwolf/
+  REPO_URL: https://github.com/coolsnowwolf/lede.git
   FORCE_UNSAFE_CONFIGURE: 1
   LEDE_DIR: lede
 
@@ -80,12 +80,15 @@ jobs:
 
           if [ -n "$LEDE_COMMIT" ]; then
             echo "走 Commit 分支: $LEDE_COMMIT"
-            git clone "${REPO_URL}${LEDE_DIR}"
-            git checkout "$LEDE_COMMIT"
+            git clone "$REPO_URL" "$LEDE_DIR"
+            git -C "$LEDE_DIR" -c advice.detachedHead=false checkout --detach "$LEDE_COMMIT"
           else
             echo "走 master 最新分支"
-            git clone --depth=1 -b master "${REPO_URL}${LEDE_DIR}"
+            git clone --depth=1 -b master "$REPO_URL" "$LEDE_DIR"
           fi
+
+          echo "当前实际 Commit:"
+          git -C "$LEDE_DIR" rev-parse HEAD
 
           echo "当前实际 Commit:"
           git -C "$LEDE_DIR" rev-parse HEAD
