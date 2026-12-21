@@ -81,7 +81,7 @@ jobs:
           if [ -n "$LEDE_COMMIT" ]; then
             echo "走 Commit 分支: $LEDE_COMMIT"
             git clone "${REPO_URL}${LEDE_DIR}"
-            git -C "$LEDE_DIR" checkout --detach "$LEDE_COMMIT"
+            git checkout "$LEDE_COMMIT"
           else
             echo "走 master 最新分支"
             git clone --depth=1 -b master "${REPO_URL}${LEDE_DIR}"
