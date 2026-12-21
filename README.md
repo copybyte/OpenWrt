@@ -1,4 +1,4 @@
-# Phicomm N1 LEDE 云编译 SSH 配置与导出 `.config` 流程
+# Phicomm N1 LEDE 云编译 SSH
 
 ## 1. 触发 GitHub Actions 并开启 SSH
 
@@ -91,12 +91,6 @@ ls -la .config
 
 ```bash
 sz .config
-```
-
-   - **方法二（终端直接查看/复制）**：执行以下命令打印有效配置项，手动复制保存为本地 `.config` 文件：
-
-```bash
-grep -v '^#' .config | grep -v '^$'
 ```
 
 ---
