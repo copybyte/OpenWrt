@@ -147,8 +147,6 @@ jobs:
             echo "CONFIG_LINUX_${KERNEL_VERSION//./_}=y" >> .config
           fi
 
-          rm -rf ./tmp
-
           echo "===== 整理编译配置 ====="
           make defconfig
 
