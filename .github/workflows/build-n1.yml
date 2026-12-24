@@ -120,8 +120,8 @@ jobs:
             chmod +x "$WORKSPACE_DIR/diy-part2.sh"
             "$WORKSPACE_DIR/diy-part2.sh"
           fi
-          
-      # 7.5 修改默认 LAN IP
+
+      # 8. 修改默认 LAN IP
       - name: Set LAN IP
         if: ${{ inputs.lan_ip != '' }}
         working-directory: lede
@@ -140,13 +140,13 @@ jobs:
 
           # 确认替换成功
           grep -E "lan\)[[:space:]]*ipad=" "$CFG" | grep -F "$LAN_IP"
-          
-      # 8. 可选 SSH 调试（可在此时手动 menuconfig）
+
+      # 9. 可选 SSH 调试（可在此时手动 menuconfig）
       - name: Optional SSH session for menuconfig
         if: ${{ inputs.ssh == true }}
         uses: owenthereal/action-upterm@v1
 
-      # 9. 整理配置、校验内核并下载依赖包
+      # 10. 整理配置、校验内核并下载依赖包
       - name: Prepare config and download packages
         working-directory: lede
         env:
@@ -183,14 +183,14 @@ jobs:
           make download -j8
           find dl -size -1024c -print -delete
 
-      # 10. 编译 N1 固件
+      # 11. 编译 N1 固件
       - name: Compile native LEDE N1 firmware
         working-directory: lede
         run: |
           set -euo pipefail
           make -j$(nproc) V=s
 
-      # 11. 检查 N1 固件
+      # 12. 检查 N1 固件
       - name: Check N1 firmware
         working-directory: lede
         run: |
@@ -207,7 +207,7 @@ jobs:
           find "$TARGET_DIR" -maxdepth 1 -type f -name '*.img.gz' -ls
           test -n "$(find "$TARGET_DIR" -maxdepth 1 -type f -name '*.img.gz' -print -quit)"
 
-      # 12. Generate release notes
+      # 13. Generate release notes
       - name: Generate release notes
         working-directory: lede
         env:
@@ -237,7 +237,7 @@ jobs:
           设备型号：Phicomm N1
           EOF
 
-      # 13. Release
+      # 14. Release
       - name: Release native N1 firmware
         if: success()
         uses: softprops/action-gh-release@v3
