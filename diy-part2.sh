@@ -33,8 +33,6 @@ else
   echo "未传入 KERNEL_VERSION，保持源码默认内核"
 fi
 
-# 可选：修改默认管理 IP（按需取消注释）
-# sed -i 's/192.168.1.1/192.168.1.2/g' package/base-files/files/bin/config_generate
 
 # 清除 root 默认密码（默认密码为 password，取消注释后首次登录无需密码）
 # sed -i 's/$1$V4UetPzk$CYXluq4wUazHjmCDBCqXF.//g' package/lean/default-settings/files/zzz-default-settings
