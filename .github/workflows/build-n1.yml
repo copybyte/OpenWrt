@@ -26,7 +26,7 @@ on:
       lan_ip:
         description: "后台 LAN IP（留空则保持 diy 脚本/源码默认值）"
         required: false
-        default: ""
+        default: "192.168.5.2"
         type: string
 
 permissions:
