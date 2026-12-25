@@ -21,7 +21,7 @@ on:
       lede_commit:
         description: "填写 LEDE Commit SHA（留空则使用最新 master）"
         required: false
-        default: "4f5a34e801dd41fe9d4125e7caa5056aa6575814"
+        default: "86d5cc9e192b4e7a01ed81d11ec40ac65b4ed02f"
         type: string
       lan_ip:
         description: "后台 LAN IP（留空则保持 diy 脚本/源码默认值）"
