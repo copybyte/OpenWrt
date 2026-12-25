@@ -141,8 +141,7 @@ jobs:
             echo "== $CFG"
             grep -E "lan\)[[:space:]]*ipad=" "$CFG" | grep -F "$LAN_IP"
           done
-          # 确认替换成功
-          grep -E "lan\)[[:space:]]*ipad=" "$CFG" | grep -F "$LAN_IP"
+          
 
       # 9. 可选 SSH 调试（可在此时手动 menuconfig）
       - name: Optional SSH session for menuconfig
