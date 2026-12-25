@@ -188,7 +188,7 @@ jobs:
         working-directory: lede
         run: |
           set -euo pipefail
-          make -j$(nproc) V=s
+          make -j$(nproc) || make -j1 V=s
 
       # 12. 检查 N1 固件
       - name: Check N1 firmware
