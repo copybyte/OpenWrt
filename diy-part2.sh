@@ -34,8 +34,8 @@ else
 fi
 
 
-# N1 镜像的系统分区固定为 1536MB
-sed -i 's/256 \$(IMAGE_ROOTFS)/1536 $(IMAGE_ROOTFS)/' target/linux/amlogic/image/Makefile
-grep -nF '1536 $(IMAGE_ROOTFS)' target/linux/amlogic/image/Makefile
+# N1 镜像的系统分区固定为 1586MB
+sed -i 's/256 \$(IMAGE_ROOTFS)/1586 $(IMAGE_ROOTFS)/' target/linux/amlogic/image/Makefile
+grep -nF '1586 $(IMAGE_ROOTFS)' target/linux/amlogic/image/Makefile
 
 echo "===== diy-part2.sh 执行完成 ====="
