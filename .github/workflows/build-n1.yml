@@ -211,6 +211,7 @@ jobs:
 
       # 13. Generate release notes
       - name: Generate release notes
+        id: notes
         working-directory: lede
         env:
           WORKSPACE_DIR: ${{ github.workspace }}
@@ -227,7 +228,9 @@ jobs:
           fi
           LAN_IP=$(grep -E 'lan\).*ipad=' package/base-files/files/bin/config_generate \
             | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -n1 || true)
-
+          
+          echo "kernel=${KERNEL_FULL_VERSION}" >> "$GITHUB_OUTPUT"
+          
           cat > "$WORKSPACE_DIR/release_notes.md" <<EOF
           刷机固件简介：
           Commit hash：${LEDE_COMMIT}
@@ -244,8 +247,8 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: n1-kernel-${{ inputs.kernel_version }}-${{ github.run_number }}
-          name: "Phicomm N1 LEDE Kernel ${{ inputs.kernel_version }} #${{ github.run_number }}"
+          tag_name: n1-kernel-${{ steps.notes.outputs.kernel }}-${{ github.run_number }}
+          name: "Phicomm N1 LEDE Kernel ${{ steps.notes.outputs.kernel }} #${{ github.run_number }}"
           body_path: ${{ github.workspace }}/release_notes.md
           files: |
             ${{ github.workspace }}/lede/bin/targets/amlogic/mesongx/*.img.gz
