@@ -11,7 +11,7 @@ on:
       kernel_version:
         description: "选择 Linux 内核版本"
         required: true
-        default: "5.15"
+        default: "6.18"
         type: choice
         options:
           - "5.15"
@@ -21,7 +21,7 @@ on:
       lede_commit:
         description: "填写 LEDE Commit SHA（留空则使用最新 master）"
         required: false
-        default: "4f5a34e801dd41fe9d4125e7caa5056aa6575814"
+        default: ""
         type: string
       lan_ip:
         description: "后台 LAN IP（留空则保持 diy 脚本/源码默认值）"
